@@ -17,7 +17,7 @@ Hadoop Streaming. Every implementation must match one frozen reference **bit for
 | Phase 1 report (`report.pdf`)                                          | Done   |
 | Phase 2: MPI, Docker cluster, benchmarks, report (`report_phase2.pdf`) | Done   |
 | Phase 1 video (linked in `report.pdf`)                                 | Done   |
-| Phase 2 video                                                          | To do  |
+| Phase 2 video (linked in `report_phase2.pdf`)                          | Done   |
 | Phase 3: Hadoop Streaming                                              | To do  |
 
 ---
