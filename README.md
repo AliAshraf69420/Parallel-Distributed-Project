@@ -9,14 +9,15 @@ Hadoop Streaming. Every implementation must match one frozen reference **bit for
 - Dataset and binary format: [data/README.md](data/README.md), [preprocessing/cubfmt.py](preprocessing/cubfmt.py)
 - Exact spec of the core computation: [preprocessing/reference.py](preprocessing/reference.py)
 
-| Part | Status |
-|---|---|
-| Preprocessing (validate, predecode, subsets, reference) | Done |
-| Sequential baseline, OpenMP, C++ thread pipeline, correctness checker | Done |
-| Phase 1 benchmarks, plots, memory-hierarchy experiments | Done |
-| Phase 1 report and video | To do |
-| Phase 2: MPI | To do |
-| Phase 3: Hadoop Streaming | To do |
+| Part                                                                   | Status |
+| ---------------------------------------------------------------------- | ------ |
+| Preprocessing (validate, predecode, subsets, reference)                | Done   |
+| Sequential baseline, OpenMP, C++ thread pipeline, correctness checker  | Done   |
+| Phase 1 benchmarks, plots, memory-hierarchy experiments                | Done   |
+| Phase 1 report (`report.pdf`)                                          | Done   |
+| Phase 2: MPI, Docker cluster, benchmarks, report (`report_phase2.pdf`) | Done   |
+| Phase 1 and Phase 2 videos                                             | To do  |
+| Phase 3: Hadoop Streaming                                              | To do  |
 
 ---
 
@@ -26,13 +27,13 @@ Run every command **from the repository root**.
 
 ### 0. Prerequisites
 
-| Tool | Needed for | Install (Arch / Ubuntu) |
-|---|---|---|
-| git, make, g++ ≥ 11 with OpenMP | everything | `pacman -S base-devel` / `apt install build-essential` |
-| conda (Miniconda or Anaconda) | Python preprocessing | <https://docs.conda.io/en/latest/miniconda.html> |
-| perf | Phase 1 cache experiment | `pacman -S perf` / `apt install linux-tools-$(uname -r)` |
-| OpenMPI | Phase 2 | `pacman -S openmpi` / `apt install openmpi-bin libopenmpi-dev` |
-| Docker | Phase 3 (Hadoop cluster) | distro package |
+| Tool                             | Needed for                                | Install (Arch / Ubuntu)                                        |
+| -------------------------------- | ----------------------------------------- | -------------------------------------------------------------- |
+| git, make, g++ ≥ 11 with OpenMP  | everything                                | `pacman -S base-devel` / `apt install build-essential`         |
+| conda (Miniconda or Anaconda)    | Python preprocessing                      | <https://docs.conda.io/en/latest/miniconda.html>               |
+| perf                             | Phase 1 cache experiment                  | `pacman -S perf` / `apt install linux-tools-$(uname -r)`       |
+| OpenMPI                          | Phase 2                                   | `pacman -S openmpi` / `apt install openmpi-bin libopenmpi-dev` |
+| Docker (with the compose plugin) | Phase 2 cluster, Phase 3 (Hadoop cluster) | distro package                                                 |
 
 Disk: about **28 GB** free (1.1 GB download, 1.2 GB extracted, 5.9 GB predecoded full set,
 0.6 GB subsets, 10.5 GB weak-scaling subsets, plus outputs). RAM: 8 GB or more.
@@ -63,18 +64,19 @@ cd data/raw && tar -xzf /path/to/CUB_200_2011.tgz && cd ../..
 
 Each step reads the previous step's output. Or run all of them with `make data`.
 
-| # | Command | Produces | Time* |
-|---|---|---|---|
-| 1 | `python preprocessing/validate.py` | `data/processed/manifest.csv`, `results/preprocessing/{validation.json, dropped.csv}` | ~5 s |
-| 2 | `python preprocessing/predecode.py` | `data/processed/full/` (index + 6 shards, 5.9 GiB, verified) | ~25 s |
-| 3 | `python preprocessing/make_subsets.py` | `data/processed/{100MB,500MB}/` | ~5 s |
-| 4 | `python preprocessing/reference.py` | `results/reference/{full,100MB,500MB}/{stats.json, checksums.csv}` | ~100 s |
-| 5 | `python preprocessing/make_subsets.py --sizes 700 1400 2800 5600 --reports results/preprocessing/weak` | weak-scaling sets `data/processed/{700,1400,2800,5600}MB/` (p × 700 MiB) | ~20 s |
-| 6 | `python preprocessing/reference.py --sets 700MB 1400MB 2800MB 5600MB` | their references | ~150 s |
+| #   | Command                                                                                                | Produces                                                                              | Time\* |
+| --- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ------ |
+| 1   | `python preprocessing/validate.py`                                                                     | `data/processed/manifest.csv`, `results/preprocessing/{validation.json, dropped.csv}` | ~5 s   |
+| 2   | `python preprocessing/predecode.py`                                                                    | `data/processed/full/` (index + 6 shards, 5.9 GiB, verified)                          | ~25 s  |
+| 3   | `python preprocessing/make_subsets.py`                                                                 | `data/processed/{100MB,500MB}/`                                                       | ~5 s   |
+| 4   | `python preprocessing/reference.py`                                                                    | `results/reference/{full,100MB,500MB}/{stats.json, checksums.csv}`                    | ~100 s |
+| 5   | `python preprocessing/make_subsets.py --sizes 700 1400 2800 5600 --reports results/preprocessing/weak` | weak-scaling sets `data/processed/{700,1400,2800,5600}MB/` (p × 700 MiB)              | ~20 s  |
+| 6   | `python preprocessing/reference.py --sets 700MB 1400MB 2800MB 5600MB`                                  | their references                                                                      | ~150 s |
 
 \* Ryzen 7 5800H (8 cores / 16 threads), NVMe SSD.
 
 **Expected results.** If any of these differ, stop and ask before going further:
+
 - `validate.py` drops **exactly 1 image**: id 3340, a byte-identical duplicate of id 3310.
   It converts 8 grayscale images to RGB and clamps 30 bounding boxes.
 - After preprocessing: **11,787 images** (5,993 train / 5,794 test), 200 classes.
@@ -86,13 +88,14 @@ Each step reads the previous step's output. Or run all of them with `make data`.
 ### 4. Build the C++ implementations
 
 ```bash
-make            # -> build/{seq,omp,threads,memexp}   (flags: -O3 -march=native -ffp-contract=off)
+make            # -> build/{seq,omp,threads,memexp}, plus build/{mpi,pingpong} if mpicxx is installed
+                # (flags: -O3 -march=native -ffp-contract=off)
 ```
 
 ### 5. Run and verify
 
 ```bash
-make test       # runs seq, omp and threads on the 100MB set and checks each against the reference
+make test       # runs seq, omp, threads (and mpi with 4 ranks) on the 100MB set, checking each
 ```
 
 Each run of `build/<version>` writes `stats.json` and `checksums.csv` to
@@ -109,17 +112,17 @@ python tests/check.py --set full --run results/runs/omp/full      # or: make che
 
 Options common to every implementation (`build/seq --help`):
 
-| Option | Meaning |
-|---|---|
-| `--set SET` | `full`, `500MB`, `100MB` (or a path to a set directory) |
-| `-t N` | threads (parallel versions) |
-| `--schedule S` | OpenMP schedule: `static[,k]`, `dynamic[,k]`, `guided[,k]` |
-| `--order O` | processing order: `id` (storage order), `area-desc`, `area-asc` (by crop area) |
-| `--preload` | read the set into the page cache before timing, so the times measure compute rather than disk |
-| `--cache` | resize every image once in pass 1 and reuse it in pass 2 (~1.8 GB RAM for `full`) |
-| `--csv FILE` | append one timing row (load, pass1, merge, pass2, write, total) |
-| `--write FILE` | also write all normalized tensors (n × 602,112 bytes; ≈ 7.1 GB for `full`) |
-| `--record-times FILE` | `seq` only: per-image pass-2 time and crop size |
+| Option                | Meaning                                                                                       |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| `--set SET`           | `full`, `500MB`, `100MB` (or a path to a set directory)                                       |
+| `-t N`                | threads (parallel versions)                                                                   |
+| `--schedule S`        | OpenMP schedule: `static[,k]`, `dynamic[,k]`, `guided[,k]`                                    |
+| `--order O`           | processing order: `id` (storage order), `area-desc`, `area-asc` (by crop area)                |
+| `--preload`           | read the set into the page cache before timing, so the times measure compute rather than disk |
+| `--cache`             | resize every image once in pass 1 and reuse it in pass 2 (~1.8 GB RAM for `full`)             |
+| `--csv FILE`          | append one timing row (load, pass1, merge, pass2, write, total)                               |
+| `--write FILE`        | also write all normalized tensors (n × 602,112 bytes; ≈ 7.1 GB for `full`)                    |
+| `--record-times FILE` | `seq` only: per-image pass-2 time and crop size                                               |
 
 Reference timings on the full set with `--preload`: `seq` ≈ 12.3 s, and `omp -t 8` / `threads -t 8` ≈ 1.6 s.
 
@@ -141,7 +144,7 @@ Close other programs first (the runner warns if the load average is high).
 ```bash
 python scripts/bench/phase1.py       # ~10 min: strong, schedule, weak, per-image times
 python plots/phase1.py               # -> plots/phase1/*.png, results/timings/phase1_summary.md
-make report                          # -> report.pdf (LaTeX source in report/, needs latexmk)
+make report                          # -> report.pdf, report_phase2.pdf (LaTeX in report/, needs latexmk)
 ```
 
 Every configuration gets one warm-up run plus 3 measured runs (the median is reported), uses
@@ -164,6 +167,49 @@ The report's numbers were produced with each command's output redirected to
 `results/timings/memexp/<name>.csv` (and `perf stat -x, -o results/timings/memexp/perf_<name>.csv`);
 `python plots/phase1.py` turns them into `plots/phase1/{latency,stride}.png` and tables.
 
+### 8. Phase 2: MPI
+
+On one machine (shared-memory transport):
+
+```bash
+mpirun -n 8 --bind-to core build/mpi --set full --preload
+python tests/check.py --set full --run results/runs/mpi/full
+mpirun -n 2 --map-by slot:PE=4 --bind-to core build/mpi --set full --preload -t 4   # hybrid: 2 ranks x 4 threads
+mpirun -n 2 --bind-to core build/pingpong > pingpong.csv                              # latency vs bandwidth
+```
+
+MPI-only options of `build/mpi`:
+
+| Option                            | Meaning                                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `--partition work\|count\|pixels` | what rank 0 balances when it cuts the records into blocks (default `work`)                        |
+| `--collect send\|isend`           | overlap experiment: ranks 1..P-1 ship every tensor to rank 0, blocking or overlapped with compute |
+| `-t N`                            | OpenMP threads inside each rank (hybrid)                                                          |
+
+Each run also writes `ranks.csv` (per-rank records, bytes and times) next to `stats.json`.
+
+On the 4-node Docker cluster (4 containers x 2 physical cores, TCP between nodes):
+
+```bash
+scripts/mpi/cluster.sh up                                    # build image, start nodes, compile into build-cluster/
+scripts/mpi/cluster.sh spread -n 8 build-cluster/mpi --set full --preload --out results/runs/cluster/full
+python tests/check.py --set full --run results/runs/cluster/full
+scripts/mpi/cluster.sh spread -n 2 build-cluster/pingpong    # across two nodes
+scripts/mpi/cluster.sh down
+```
+
+`run` fills node1 first, then node2, and so on; `spread` places ranks round-robin over the
+nodes. The hostfile is `scripts/mpi/hostfile`. The `cpuset` values in
+`scripts/mpi/docker-compose.yml` pin each node to two physical cores of a Ryzen 7 5800H;
+change them for a different CPU.
+
+All Phase 2 measurements and plots (about 15 minutes, cluster must be up):
+
+```bash
+python scripts/bench/phase2.py       # -> results/timings/phase2/   (--no-cluster for host only)
+python plots/phase2.py               # -> plots/phase2/*.png, results/timings/phase2/summary.md
+```
+
 ---
 
 ## Repository layout
@@ -178,7 +224,9 @@ The report's numbers were produced with each command's output redirected to
 ├── src/threads/          std::thread pipeline: reader -> workers -> writer, bounded queues
 ├── src/memexp/           memory-hierarchy and false-sharing experiments
 ├── scripts/run_phase1.sh all of Phase 1 in one command
-├── scripts/bench/        benchmark runners (phase1.py)
+├── src/mpi/              MPI version (main.cpp) and ping-pong benchmark
+├── scripts/mpi/          Docker cluster: Dockerfile, compose file, hostfile, cluster.sh
+├── scripts/bench/        benchmark runners (phase1.py, phase2.py)
 ├── plots/                plot + table scripts and their PNG output
 ├── tests/check.py        bit-exact comparison against results/reference/
 ├── data/                 raw/ and processed/ are gitignored; README has download steps
