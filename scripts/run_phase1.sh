@@ -7,14 +7,14 @@
 #   scripts/run_phase1.sh --runs 5 bench   pass --runs to the benchmark runner (default 3)
 #
 # Steps
-#   build    make                         -> build/{seq,omp,threads,memexp}
+#   build    make                         -> build/{seq,omp,threads,memexp} (+ mpi, pingpong if mpicxx exists)
 #   test     make test                    seq, omp, threads on 100MB, checked bit-exactly
 #   bench    scripts/bench/phase1.py      strong, schedule, weak, per-image times
 #   memexp   build/memexp                 wss, stride, resize-order, false-sharing
 #   perf     perf stat                    cache counters (resize order, false sharing) and
 #                                         cycles/instructions of omp -t 1 vs -t 8 on full
 #   plots    plots/phase1.py              -> plots/phase1/*.png, results/timings/phase1_summary.md
-#   report   make report                  -> report.pdf
+#   report   make report                  -> report.pdf, report_phase2.pdf
 #
 # bench, memexp and perf overwrite the committed results in results/timings/. The report
 # quotes those numbers, so rerun plots and report afterwards (the default order does) and

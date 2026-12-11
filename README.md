@@ -16,7 +16,8 @@ Hadoop Streaming. Every implementation must match one frozen reference **bit for
 | Phase 1 benchmarks, plots, memory-hierarchy experiments                | Done   |
 | Phase 1 report (`report.pdf`)                                          | Done   |
 | Phase 2: MPI, Docker cluster, benchmarks, report (`report_phase2.pdf`) | Done   |
-| Phase 1 and Phase 2 videos                                             | To do  |
+| Phase 1 video (linked in `report.pdf`)                                 | Done   |
+| Phase 2 video                                                          | To do  |
 | Phase 3: Hadoop Streaming                                              | To do  |
 
 ---
@@ -223,8 +224,8 @@ python plots/phase2.py               # -> plots/phase2/*.png, results/timings/ph
 ├── src/seq/, src/omp/    one main.cpp each: only the loops differ
 ├── src/threads/          std::thread pipeline: reader -> workers -> writer, bounded queues
 ├── src/memexp/           memory-hierarchy and false-sharing experiments
-├── scripts/run_phase1.sh all of Phase 1 in one command
 ├── src/mpi/              MPI version (main.cpp) and ping-pong benchmark
+├── scripts/run_phase1.sh all of Phase 1 in one command
 ├── scripts/mpi/          Docker cluster: Dockerfile, compose file, hostfile, cluster.sh
 ├── scripts/bench/        benchmark runners (phase1.py, phase2.py)
 ├── plots/                plot + table scripts and their PNG output
