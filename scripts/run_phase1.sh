@@ -14,7 +14,7 @@
 #   perf     perf stat                    cache counters (resize order, false sharing) and
 #                                         cycles/instructions of omp -t 1 vs -t 8 on full
 #   plots    plots/phase1.py              -> plots/phase1/*.png, results/timings/phase1_summary.md
-#   report   make report                  -> report.pdf, report_phase2.pdf
+#   report   make report                  -> report.pdf, report_phase2.pdf, report_final.pdf
 #
 # bench, memexp and perf overwrite the committed results in results/timings/. The report
 # quotes those numbers, so rerun plots and report afterwards (the default order does) and

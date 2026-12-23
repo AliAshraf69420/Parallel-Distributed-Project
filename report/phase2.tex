@@ -1,6 +1,7 @@
 \documentclass{zc-ust-hw}
 
 \input{common}
+\newcommand{\video}{\url{https://drive.google.com/file/d/1YZlLA5DL7tGNE9fLAo07YVD12bvfDk3u/view?usp=drive_link}}
 \graphicspath{{../plots/phase2/}}
 \assignment{Phase 2 Report: Scaling Across Nodes (MPI)}
 
@@ -14,7 +15,8 @@ in \texttt{scripts/mpi/}).\\
 \texttt{mpirun --bind-to core}, shared-memory transport. \emph{Cluster}: four Docker containers on
 that machine, each pinned to 2 separate physical cores, joined by a bridge network; ranks in
 different containers communicate over TCP, ranks in the same container over shared memory.
-Ranks are placed round-robin, so $P=2$ already crosses the network.
+Ranks are placed round-robin, so $P=2$ already crosses the network.\\
+\textbf{Video:} \video
 
 %======================================================================
 \section{Design: decomposition and data flow}
